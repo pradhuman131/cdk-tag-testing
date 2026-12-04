@@ -1,0 +1,57 @@
+name: CDK Deploy
+
+on:
+  workflow_call:
+    inputs:
+      stack:
+        required: true
+        type: string
+
+      aws-region:
+        required: true
+        type: string
+
+    secrets:
+      AWS_ACCESS_KEY_ID:
+        required: true
+
+      AWS_SECRET_ACCESS_KEY:
+        required: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    environment: cdk-approval
+
+    env:
+      AWS_REGION: ${{ inputs.aws-region }}
+
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install CDK
+        run: npm install -g aws-cdk
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Download CDK Assembly
+        uses: actions/download-artifact@v4
+        with:
+          name: cdk-assembly
+          path: cdk.out
+
+      - name: CDK Deploy
+        env:
+          STACK: ${{ inputs.stack }}
+        run: |
+          cdk deploy "$STACK" \
+            --app cdk.out \
+            --require-approval never

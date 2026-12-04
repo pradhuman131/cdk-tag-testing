@@ -1,0 +1,14 @@
+{
+    "TC01": {
+      "description": "Create SQS queue",
+      "enabled": true,
+      "tags": {
+        "Project": "CDKTest"
+      }
+    },
+    "TC02": {
+      "description": "Delete SQS queue",
+      "enabled": false,
+      "tags": {}
+    }
+  }
