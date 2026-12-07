@@ -10,21 +10,21 @@ on:
         required: true
         type: choice
         options:
-          - SQS01
-          - SQS02
-          - SQS03
-          - SQS04
-          - SQS05
-          - SQS06
-          - SQS07
-          - SQS08
-          - S301
-          - S302
-          - S303
-          - S304
-          - S305
-          - S306
-          - S307
+          - "SQS01 - Create with correct tag"
+          - "SQS02 - Create without required tag"
+          - "SQS03 - Create with incorrect tag value"
+          - "SQS04 - Create with incorrect tag key"
+          - "SQS05 - Update while retaining required tag"
+          - "SQS06 - Delete correctly tagged queue"
+          - "SQS07 - Update existing untagged queue"
+          - "SQS08 - Delete existing untagged queue"
+          - "S301 - Create bucket with approved prefix"
+          - "S302 - Create bucket without approved prefix"
+          - "S303 - Update correctly tagged bucket"
+          - "S304 - Delete correctly tagged bucket"
+          - "S305 - Add required tag outside approved prefix"
+          - "S306 - Update existing untagged bucket"
+          - "S307 - Delete existing untagged bucket"
 
 permissions:
   contents: read
@@ -43,6 +43,7 @@ jobs:
     runs-on: ubuntu-latest
 
     outputs:
+      test_case: ${{ steps.test.outputs.test_case }}
       stack: ${{ steps.config.outputs.stack }}
       test_name: ${{ steps.config.outputs.test_name }}
       expected: ${{ steps.config.outputs.expected }}
@@ -55,6 +56,18 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Extract Test Case ID
+        id: test
+        env:
+          SELECTED_TEST: ${{ inputs.test_case }}
+        run: |
+          TEST_CASE="${SELECTED_TEST%% - *}"
+
+          echo "TEST_CASE=$TEST_CASE" >> "$GITHUB_ENV"
+          echo "test_case=$TEST_CASE" >> "$GITHUB_OUTPUT"
+
+          echo "Selected Test Case: $TEST_CASE"
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -85,15 +98,14 @@ jobs:
       - name: Configure CDK Environment
         run: |
           ACCOUNT_ID=$(aws sts get-caller-identity \
-            --query Account --output text)
+            --query Account \
+            --output text)
 
           echo "CDK_DEFAULT_ACCOUNT=$ACCOUNT_ID" >> "$GITHUB_ENV"
           echo "CDK_DEFAULT_REGION=$AWS_REGION" >> "$GITHUB_ENV"
 
       - name: Load Test Configuration
         id: config
-        env:
-          TEST_CASE: ${{ inputs.test_case }}
         run: |
           CONFIG="config/test-cases.json"
 
@@ -155,6 +167,8 @@ jobs:
 
           if [ "$ACTUAL_NAME" != "$EXPECTED_NAME" ]; then
             echo "Existing resource does not match test configuration"
+            echo "Expected: $EXPECTED_NAME"
+            echo "Actual: $ACTUAL_NAME"
             exit 1
           fi
 
@@ -163,7 +177,6 @@ jobs:
       - name: CDK Synth
         env:
           STACK: ${{ steps.config.outputs.stack }}
-          TEST_CASE: ${{ inputs.test_case }}
         run: |
           cdk synth "$STACK" \
             -c "testCase=$TEST_CASE"
@@ -183,25 +196,31 @@ jobs:
       - name: Publish Diff Summary
         if: always()
         env:
-          TEST_CASE: ${{ inputs.test_case }}
           TEST_NAME: ${{ steps.config.outputs.test_name }}
           STACK: ${{ steps.config.outputs.stack }}
           EXPECTED: ${{ steps.config.outputs.expected }}
           OPERATION: ${{ steps.config.outputs.operation }}
+          SERVICE: ${{ steps.config.outputs.service }}
+          RESOURCE_NAME: ${{ steps.config.outputs.resourceName }}
         run: |
           {
-            echo "# Infrastructure Test"
+            echo "# Infrastructure Test - $TEST_CASE"
+            echo ""
+            echo "## Test Details"
             echo ""
             echo "| Property | Value |"
             echo "|---|---|"
             echo "| Test Case | $TEST_CASE |"
             echo "| Test Name | $TEST_NAME |"
+            echo "| AWS Service | $SERVICE |"
             echo "| Stack | $STACK |"
+            echo "| Configured Resource Name | $RESOURCE_NAME |"
             echo "| Operation | $OPERATION |"
             echo "| Expected Result | $EXPECTED |"
-            echo "| Region | $AWS_REGION |"
+            echo "| AWS Region | $AWS_REGION |"
+            echo "| Bootstrap Qualifier | $CDK_QUALIFIER |"
             echo ""
-            echo "## CDK Diff"
+            echo "## Proposed Infrastructure Changes"
             echo ""
 
             if [ -f diff.txt ]; then
@@ -211,6 +230,7 @@ jobs:
             else
               echo "CDK diff was not generated."
             fi
+
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload CDK Assembly
@@ -220,6 +240,7 @@ jobs:
           path: infra/cdk.out/
           include-hidden-files: true
           if-no-files-found: error
+          retention-days: 7
 
   deploy:
     name: CDK Deployment
@@ -229,7 +250,7 @@ jobs:
 
     with:
       stack: ${{ needs.diff.outputs.stack }}
-      test-case: ${{ inputs.test_case }}
+      test-case: ${{ needs.diff.outputs.test_case }}
       test-name: ${{ needs.diff.outputs.test_name }}
       expected: ${{ needs.diff.outputs.expected }}
       cdk-version: ${{ needs.diff.outputs.cdk_version }}
