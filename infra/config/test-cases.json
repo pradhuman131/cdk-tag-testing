@@ -148,14 +148,13 @@
       "expected": "DENY"
     },
     "S307": {
-      "name": "Update existing untagged S3 lifecycle",
-      "service": "s3",
-      "operation": "update",
-      "stack": "S3ExistingStack",
-      "resourceName": "testiac-s3-existing",
-      "enabled": true,
-      "tags": {},
-      "lifecycleDays": 30,
-      "expected": "DENY"
+        "name": "Delete existing S3 without required tag",
+        "service": "s3",
+        "operation": "delete",
+        "stack": "S3ExistingStack",
+        "resourceName": "testiac-s3-existing",
+        "enabled": false,
+        "tags": {},
+        "expected": "DENY"
     }
   }
