@@ -7,6 +7,22 @@ on:
         required: true
         type: string
 
+      test-case:
+        required: true
+        type: string
+
+      test-name:
+        required: true
+        type: string
+
+      expected:
+        required: true
+        type: string
+
+      cdk-version:
+        required: true
+        type: string
+
       aws-region:
         required: true
         type: string
@@ -18,8 +34,12 @@ on:
       AWS_SECRET_ACCESS_KEY:
         required: true
 
+permissions:
+  contents: read
+
 jobs:
   deploy:
+    name: Deploy Infrastructure
     runs-on: ubuntu-latest
 
     environment: cdk-approval
@@ -28,12 +48,15 @@ jobs:
       AWS_REGION: ${{ inputs.aws-region }}
 
     steps:
-      - uses: actions/setup-node@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
         with:
           node-version: "22"
 
       - name: Install CDK
-        run: npm install -g aws-cdk
+        env:
+          CDK_VERSION: ${{ inputs.cdk-version }}
+        run: npm install -g "aws-cdk@$CDK_VERSION"
 
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
@@ -49,9 +72,43 @@ jobs:
           path: cdk.out
 
       - name: CDK Deploy
+        id: deployment
         env:
           STACK: ${{ inputs.stack }}
         run: |
+          set -o pipefail
+
           cdk deploy "$STACK" \
             --app cdk.out \
-            --require-approval never
+            --toolkit-stack-name CDKToolkit-TestIAC \
+            --require-approval never \
+            2>&1 | tee deployment.txt
+
+      - name: Publish Deployment Summary
+        if: always()
+        env:
+          TEST_CASE: ${{ inputs.test-case }}
+          TEST_NAME: ${{ inputs.test-name }}
+          STACK: ${{ inputs.stack }}
+          EXPECTED: ${{ inputs.expected }}
+          OUTCOME: ${{ steps.deployment.outcome }}
+        run: |
+          {
+            echo "# Deployment Result"
+            echo ""
+            echo "| Property | Value |"
+            echo "|---|---|"
+            echo "| Test Case | $TEST_CASE |"
+            echo "| Test Name | $TEST_NAME |"
+            echo "| Stack | $STACK |"
+            echo "| Expected Result | $EXPECTED |"
+            echo "| Deployment Status | $OUTCOME |"
+            echo ""
+            echo "## Deployment Logs"
+
+            if [ -f deployment.txt ]; then
+              echo '```text'
+              tail -n 150 deployment.txt
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,14 +1,10 @@
-from aws_cdk import (
-    Stack,
-    Tags,
-    RemovalPolicy,
-    CfnResource,
-    aws_sqs as sqs
-)
+import aws_cdk as cdk
+
+from aws_cdk import aws_sqs as sqs
 from constructs import Construct
 
 
-class SqsTestStack(Stack):
+class SqsTestStack(cdk.Stack):
 
     def __init__(
         self,
@@ -19,20 +15,27 @@ class SqsTestStack(Stack):
     ):
         super().__init__(scope, construct_id, **kwargs)
 
-        # Keep the stack alive when the queue is deleted.
-        CfnResource(
+        if not config["enabled"]:
+            cdk.CfnResource(
+                self,
+                "Placeholder",
+                type="AWS::CloudFormation::WaitConditionHandle"
+            )
+            return
+
+        queue = sqs.CfnQueue(
             self,
-            "Placeholder",
-            type="AWS::CloudFormation::WaitConditionHandle"
+            "TestQueue",
+            queue_name=config["resourceName"],
+            visibility_timeout=config.get(
+                "visibilityTimeout", 30
+            ),
+            tags=[
+                cdk.CfnTag(key=key, value=value)
+                for key, value in config["tags"].items()
+            ]
         )
 
-        if config["enabled"]:
-            queue = sqs.Queue(
-                self,
-                "TestQueue",
-                queue_name="cdk-test-queue",
-                removal_policy=RemovalPolicy.DESTROY
-            )
-
-            for key, value in config["tags"].items():
-                Tags.of(queue).add(key, value)
+        queue.apply_removal_policy(
+            cdk.RemovalPolicy.DESTROY
+        )

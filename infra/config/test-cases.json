@@ -1,14 +1,161 @@
 {
-    "TC01": {
-      "description": "Create SQS queue",
+    "SQS01": {
+      "name": "Create SQS with correct tag",
+      "service": "sqs",
+      "operation": "create",
+      "stack": "SqsTaggedStack",
+      "resourceName": "testiac-sqs-tagged",
       "enabled": true,
-      "tags": {
-        "Project": "CDKTest"
-      }
+      "tags": {"Project": "testiac"},
+      "visibilityTimeout": 30,
+      "expected": "ALLOW"
     },
-    "TC02": {
-      "description": "Delete SQS queue",
+    "SQS02": {
+      "name": "Create SQS without required tag",
+      "service": "sqs",
+      "operation": "create",
+      "stack": "SqsNoTagStack",
+      "resourceName": "testiac-sqs-no-tag",
+      "enabled": true,
+      "tags": {},
+      "visibilityTimeout": 30,
+      "expected": "DENY"
+    },
+    "SQS03": {
+      "name": "Create SQS with incorrect tag value",
+      "service": "sqs",
+      "operation": "create",
+      "stack": "SqsWrongValueStack",
+      "resourceName": "testiac-sqs-wrong-value",
+      "enabled": true,
+      "tags": {"Project": "incorrect"},
+      "visibilityTimeout": 30,
+      "expected": "DENY"
+    },
+    "SQS04": {
+      "name": "Create SQS with incorrect tag key",
+      "service": "sqs",
+      "operation": "create",
+      "stack": "SqsWrongKeyStack",
+      "resourceName": "testiac-sqs-wrong-key",
+      "enabled": true,
+      "tags": {"IncorrectProject": "testiac"},
+      "visibilityTimeout": 30,
+      "expected": "DENY"
+    },
+    "SQS05": {
+      "name": "Update SQS retaining required tag",
+      "service": "sqs",
+      "operation": "update",
+      "stack": "SqsTaggedStack",
+      "resourceName": "testiac-sqs-tagged",
+      "enabled": true,
+      "tags": {"Project": "testiac"},
+      "visibilityTimeout": 60,
+      "expected": "ALLOW"
+    },
+    "SQS06": {
+      "name": "Delete correctly tagged SQS",
+      "service": "sqs",
+      "operation": "delete",
+      "stack": "SqsTaggedStack",
+      "resourceName": "testiac-sqs-tagged",
       "enabled": false,
-      "tags": {}
+      "tags": {},
+      "expected": "ALLOW"
+    },
+    "SQS07": {
+      "name": "Update existing untagged SQS",
+      "service": "sqs",
+      "operation": "update",
+      "stack": "SqsExistingStack",
+      "resourceName": "testiac-sqs-existing",
+      "enabled": true,
+      "tags": {},
+      "visibilityTimeout": 120,
+      "expected": "DENY"
+    },
+    "SQS08": {
+      "name": "Delete existing untagged SQS",
+      "service": "sqs",
+      "operation": "delete",
+      "stack": "SqsExistingStack",
+      "resourceName": "testiac-sqs-existing",
+      "enabled": false,
+      "tags": {},
+      "expected": "DENY"
+    },
+    "S301": {
+      "name": "Create S3 with approved prefix",
+      "service": "s3",
+      "operation": "create",
+      "stack": "S3ApprovedStack",
+      "resourceName": "testiac-s3-approved",
+      "enabled": true,
+      "tags": {},
+      "expected": "ALLOW"
+    },
+    "S302": {
+      "name": "Create S3 without approved prefix",
+      "service": "s3",
+      "operation": "create",
+      "stack": "S3WrongPrefixStack",
+      "resourceName": "outside-s3-invalid",
+      "enabled": true,
+      "tags": {},
+      "expected": "DENY"
+    },
+    "S303": {
+      "name": "Update S3 with required tag",
+      "service": "s3",
+      "operation": "update",
+      "stack": "S3TaggedStack",
+      "resourceName": "testiac-s3-tagged",
+      "enabled": true,
+      "tags": {"Project": "testiac"},
+      "versioningStatus": "Enabled",
+      "expected": "ALLOW"
+    },
+    "S304": {
+      "name": "Delete S3 with required tag",
+      "service": "s3",
+      "operation": "delete",
+      "stack": "S3TaggedStack",
+      "resourceName": "testiac-s3-tagged",
+      "enabled": false,
+      "tags": {},
+      "expected": "ALLOW"
+    },
+    "S305": {
+      "name": "Add required tag to S3 outside approved prefix",
+      "service": "s3",
+      "operation": "update",
+      "stack": "S3OutsideStack",
+      "resourceName": "outside-s3-existing",
+      "enabled": true,
+      "tags": {"Project": "testiac"},
+      "expected": "DENY"
+    },
+    "S306": {
+      "name": "Update existing untagged S3 versioning",
+      "service": "s3",
+      "operation": "update",
+      "stack": "S3ExistingStack",
+      "resourceName": "testiac-s3-existing",
+      "enabled": true,
+      "tags": {},
+      "versioningStatus": "Enabled",
+      "expected": "DENY"
+    },
+    "S307": {
+      "name": "Update existing untagged S3 lifecycle",
+      "service": "s3",
+      "operation": "update",
+      "stack": "S3ExistingStack",
+      "resourceName": "testiac-s3-existing",
+      "enabled": true,
+      "tags": {},
+      "lifecycleDays": 30,
+      "expected": "DENY"
     }
   }

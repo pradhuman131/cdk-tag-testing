@@ -1,43 +1,68 @@
 name: CDK Diff
 
+run-name: "Infrastructure Testing - ${{ inputs.test_case }}"
+
 on:
   workflow_dispatch:
     inputs:
-      stack:
-        description: Stack name
+      test_case:
+        description: Select Test Case
         required: true
-        type: string
-        default: SqsTestStack
+        type: choice
+        options:
+          - SQS01
+          - SQS02
+          - SQS03
+          - SQS04
+          - SQS05
+          - SQS06
+          - SQS07
+          - SQS08
+          - S301
+          - S302
+          - S303
+          - S304
+          - S305
+          - S306
+          - S307
 
-      context:
-        description: CDK context
-        required: false
-        type: string
-        default: testCase=TC01
+permissions:
+  contents: read
 
 concurrency:
-  group: cdk-deployment
+  group: cdk-infrastructure-testing
   cancel-in-progress: false
 
 env:
   AWS_REGION: ap-south-1
+  CDK_QUALIFIER: testiac
 
 jobs:
   diff:
+    name: CDK Diff
     runs-on: ubuntu-latest
+
+    outputs:
+      stack: ${{ steps.config.outputs.stack }}
+      test_name: ${{ steps.config.outputs.test_name }}
+      expected: ${{ steps.config.outputs.expected }}
+      cdk_version: ${{ steps.dependencies.outputs.cdk_version }}
 
     defaults:
       run:
         working-directory: infra
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
         with:
           node-version: "22"
 
-      - uses: actions/setup-python@v5
+      - name: Setup Python
+        uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
@@ -49,9 +74,13 @@ jobs:
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Install Dependencies
+        id: dependencies
         run: |
           npm install -g aws-cdk
           pip install -r requirements.txt
+
+          VERSION=$(cdk --version | awk '{print $1}')
+          echo "cdk_version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Configure CDK Environment
         run: |
@@ -61,46 +90,149 @@ jobs:
           echo "CDK_DEFAULT_ACCOUNT=$ACCOUNT_ID" >> "$GITHUB_ENV"
           echo "CDK_DEFAULT_REGION=$AWS_REGION" >> "$GITHUB_ENV"
 
+      - name: Load Test Configuration
+        id: config
+        env:
+          TEST_CASE: ${{ inputs.test_case }}
+        run: |
+          CONFIG="config/test-cases.json"
+
+          for FIELD in stack name expected operation service resourceName
+          do
+            VALUE=$(jq -er \
+              --arg tc "$TEST_CASE" \
+              --arg field "$FIELD" \
+              '.[$tc][$field]' "$CONFIG")
+
+            if [ "$FIELD" = "name" ]; then
+              FIELD="test_name"
+            fi
+
+            echo "$FIELD=$VALUE" >> "$GITHUB_OUTPUT"
+          done
+
+      - name: Validate Existing Resource
+        env:
+          STACK: ${{ steps.config.outputs.stack }}
+          OPERATION: ${{ steps.config.outputs.operation }}
+          SERVICE: ${{ steps.config.outputs.service }}
+          RESOURCE_NAME: ${{ steps.config.outputs.resourceName }}
+        run: |
+          if [ "$OPERATION" = "create" ]; then
+            echo "Creation test selected"
+            exit 0
+          fi
+
+          ROLE_ARN="arn:aws:iam::${CDK_DEFAULT_ACCOUNT}:role/cdk-${CDK_QUALIFIER}-lookup-role-${CDK_DEFAULT_ACCOUNT}-${AWS_REGION}"
+
+          CREDENTIALS=$(aws sts assume-role \
+            --role-arn "$ROLE_ARN" \
+            --role-session-name cdk-test-validation \
+            --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' \
+            --output text)
+
+          read -r AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN <<< "$CREDENTIALS"
+
+          export AWS_ACCESS_KEY_ID
+          export AWS_SECRET_ACCESS_KEY
+          export AWS_SESSION_TOKEN
+
+          if [ "$SERVICE" = "sqs" ]; then
+            LOGICAL_ID="TestQueue"
+            EXPECTED_NAME="$RESOURCE_NAME"
+          else
+            LOGICAL_ID="TestBucket"
+            EXPECTED_NAME="${RESOURCE_NAME}-${CDK_DEFAULT_ACCOUNT}-${AWS_REGION}"
+          fi
+
+          PHYSICAL_ID=$(aws cloudformation describe-stack-resource \
+            --stack-name "$STACK" \
+            --logical-resource-id "$LOGICAL_ID" \
+            --query 'StackResourceDetail.PhysicalResourceId' \
+            --output text)
+
+          ACTUAL_NAME="${PHYSICAL_ID##*/}"
+
+          if [ "$ACTUAL_NAME" != "$EXPECTED_NAME" ]; then
+            echo "Existing resource does not match test configuration"
+            exit 1
+          fi
+
+          echo "Existing resource validated: $ACTUAL_NAME"
+
       - name: CDK Synth
         env:
-          STACK: ${{ inputs.stack }}
-          CONTEXT: ${{ inputs.context }}
+          STACK: ${{ steps.config.outputs.stack }}
+          TEST_CASE: ${{ inputs.test_case }}
         run: |
-          if [[ -n "$CONTEXT" ]]; then
-            cdk synth "$STACK" -c "$CONTEXT"
-          else
-            cdk synth "$STACK"
-          fi
+          cdk synth "$STACK" \
+            -c "testCase=$TEST_CASE"
 
       - name: CDK Diff
         env:
-          STACK: ${{ inputs.stack }}
+          STACK: ${{ steps.config.outputs.stack }}
         run: |
           set -o pipefail
 
           cdk diff "$STACK" \
             --app cdk.out \
             --method template \
-            --no-color 2>&1 | tee diff.txt
+            --no-color \
+            2>&1 | tee diff.txt
 
       - name: Publish Diff Summary
+        if: always()
+        env:
+          TEST_CASE: ${{ inputs.test_case }}
+          TEST_NAME: ${{ steps.config.outputs.test_name }}
+          STACK: ${{ steps.config.outputs.stack }}
+          EXPECTED: ${{ steps.config.outputs.expected }}
+          OPERATION: ${{ steps.config.outputs.operation }}
         run: |
-          echo "## CDK Diff" >> "$GITHUB_STEP_SUMMARY"
-          echo '```diff' >> "$GITHUB_STEP_SUMMARY"
-          cat diff.txt >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "# Infrastructure Test"
+            echo ""
+            echo "| Property | Value |"
+            echo "|---|---|"
+            echo "| Test Case | $TEST_CASE |"
+            echo "| Test Name | $TEST_NAME |"
+            echo "| Stack | $STACK |"
+            echo "| Operation | $OPERATION |"
+            echo "| Expected Result | $EXPECTED |"
+            echo "| Region | $AWS_REGION |"
+            echo ""
+            echo "## CDK Diff"
+            echo ""
+
+            if [ -f diff.txt ]; then
+              echo '```diff'
+              cat diff.txt
+              echo '```'
+            else
+              echo "CDK diff was not generated."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload CDK Assembly
         uses: actions/upload-artifact@v4
         with:
           name: cdk-assembly
           path: infra/cdk.out/
+          include-hidden-files: true
           if-no-files-found: error
 
   deploy:
+    name: CDK Deployment
     needs: diff
+
     uses: ./.github/workflows/cdk-deploy.yml
+
     with:
-      stack: ${{ inputs.stack }}
+      stack: ${{ needs.diff.outputs.stack }}
+      test-case: ${{ inputs.test_case }}
+      test-name: ${{ needs.diff.outputs.test_name }}
+      expected: ${{ needs.diff.outputs.expected }}
+      cdk-version: ${{ needs.diff.outputs.cdk_version }}
       aws-region: ap-south-1
+
     secrets: inherit
