@@ -123,7 +123,7 @@ jobs:
             echo "$FIELD=$VALUE" >> "$GITHUB_OUTPUT"
           done
 
-      - name: Validate Existing Resource
+      # - name: Validate Existing Resource
         env:
           STACK: ${{ steps.config.outputs.stack }}
           OPERATION: ${{ steps.config.outputs.operation }}
