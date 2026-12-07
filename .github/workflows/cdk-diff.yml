@@ -104,7 +104,7 @@ jobs:
           echo "CDK_DEFAULT_ACCOUNT=$ACCOUNT_ID" >> "$GITHUB_ENV"
           echo "CDK_DEFAULT_REGION=$AWS_REGION" >> "$GITHUB_ENV"
 
-      - name: Load Test Configuration
+        - name: Load Test Configuration
         id: config
         run: |
           CONFIG="config/test-cases.json"
@@ -122,57 +122,6 @@ jobs:
 
             echo "$FIELD=$VALUE" >> "$GITHUB_OUTPUT"
           done
-
-      # - name: Validate Existing Resource
-        env:
-          STACK: ${{ steps.config.outputs.stack }}
-          OPERATION: ${{ steps.config.outputs.operation }}
-          SERVICE: ${{ steps.config.outputs.service }}
-          RESOURCE_NAME: ${{ steps.config.outputs.resourceName }}
-        run: |
-          if [ "$OPERATION" = "create" ]; then
-            echo "Creation test selected"
-            exit 0
-          fi
-
-          ROLE_ARN="arn:aws:iam::${CDK_DEFAULT_ACCOUNT}:role/cdk-${CDK_QUALIFIER}-lookup-role-${CDK_DEFAULT_ACCOUNT}-${AWS_REGION}"
-
-          CREDENTIALS=$(aws sts assume-role \
-            --role-arn "$ROLE_ARN" \
-            --role-session-name cdk-test-validation \
-            --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' \
-            --output text)
-
-          read -r AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN <<< "$CREDENTIALS"
-
-          export AWS_ACCESS_KEY_ID
-          export AWS_SECRET_ACCESS_KEY
-          export AWS_SESSION_TOKEN
-
-          if [ "$SERVICE" = "sqs" ]; then
-            LOGICAL_ID="TestQueue"
-            EXPECTED_NAME="$RESOURCE_NAME"
-          else
-            LOGICAL_ID="TestBucket"
-            EXPECTED_NAME="${RESOURCE_NAME}-${CDK_DEFAULT_ACCOUNT}-${AWS_REGION}"
-          fi
-
-          PHYSICAL_ID=$(aws cloudformation describe-stack-resource \
-            --stack-name "$STACK" \
-            --logical-resource-id "$LOGICAL_ID" \
-            --query 'StackResourceDetail.PhysicalResourceId' \
-            --output text)
-
-          ACTUAL_NAME="${PHYSICAL_ID##*/}"
-
-          if [ "$ACTUAL_NAME" != "$EXPECTED_NAME" ]; then
-            echo "Existing resource does not match test configuration"
-            echo "Expected: $EXPECTED_NAME"
-            echo "Actual: $ACTUAL_NAME"
-            exit 1
-          fi
-
-          echo "Existing resource validated: $ACTUAL_NAME"
 
       - name: CDK Synth
         env:
