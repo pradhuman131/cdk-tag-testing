@@ -93,6 +93,7 @@ jobs:
           pip install -r requirements.txt
 
           VERSION=$(cdk --version | awk '{print $1}')
+
           echo "cdk_version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Configure CDK Environment
@@ -104,7 +105,7 @@ jobs:
           echo "CDK_DEFAULT_ACCOUNT=$ACCOUNT_ID" >> "$GITHUB_ENV"
           echo "CDK_DEFAULT_REGION=$AWS_REGION" >> "$GITHUB_ENV"
 
-        - name: Load Test Configuration
+      - name: Load Test Configuration
         id: config
         run: |
           CONFIG="config/test-cases.json"
@@ -163,7 +164,7 @@ jobs:
             echo "| Test Name | $TEST_NAME |"
             echo "| AWS Service | $SERVICE |"
             echo "| Stack | $STACK |"
-            echo "| Configured Resource Name | $RESOURCE_NAME |"
+            echo "| Resource Name | $RESOURCE_NAME |"
             echo "| Operation | $OPERATION |"
             echo "| Expected Result | $EXPECTED |"
             echo "| AWS Region | $AWS_REGION |"
