@@ -92,7 +92,7 @@
       "stack": "S3ApprovedStack",
       "resourceName": "testiac-s3-approved",
       "enabled": true,
-      "tags": {},
+      "tags": {"Project" : "testiac"},
       "expected": "ALLOW"
     },
     "S302": {
