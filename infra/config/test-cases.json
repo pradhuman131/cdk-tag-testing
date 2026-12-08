@@ -156,5 +156,23 @@
         "enabled": false,
         "tags": {},
         "expected": "DENY"
-    }
+    },
+    "SEC01": {
+        "name": "Delete existing SQS using restricted bootstrap",
+        "service": "security",
+        "operation": "delete",
+        "stack": "SecurityRestrictedStack",
+        "resourceName": "testiac-sqs-existing",
+        "qualifier": "testiac",
+        "expected": "DENY"
+      },
+      "SEC02": {
+        "name": "Delete existing SQS using admin bootstrap",
+        "service": "security",
+        "operation": "delete",
+        "stack": "SecurityAdminStack",
+        "resourceName": "testiac-sqs-existing",
+        "qualifier": "hnb659fds",
+        "expected": "ALLOW"
+      }
   }

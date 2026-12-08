@@ -80,7 +80,6 @@ jobs:
 
           cdk deploy "$STACK" \
             --app cdk.out \
-            --toolkit-stack-name CDKToolkit-TestIAC \
             --require-approval never \
             2>&1 | tee deployment.txt
 

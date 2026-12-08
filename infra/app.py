@@ -6,6 +6,7 @@ import aws_cdk as cdk
 
 from stacks.sqs_stack import SqsTestStack
 from stacks.s3_stack import S3TestStack
+from stacks.security_test_stack import SecurityTestStack
 
 
 app = cdk.App(analytics_reporting=False)
@@ -31,25 +32,36 @@ env = cdk.Environment(
     region=os.environ["CDK_DEFAULT_REGION"]
 )
 
-stack_classes = {
-    "sqs": SqsTestStack,
-    "s3": S3TestStack
-}
+qualifier = config.get("qualifier", "testiac")
 
-stack_class = stack_classes[config["service"]]
-
-stack_class(
-    app,
-    config["stack"],
-    config=config,
-    env=env,
-    synthesizer=cdk.DefaultStackSynthesizer(
-        qualifier="testiac"
-    )
+synthesizer = cdk.DefaultStackSynthesizer(
+    qualifier=qualifier
 )
 
-print(f"Test Case: {test_case}")
-print(f"Test Name: {config['name']}")
-print(f"Expected Result: {config['expected']}")
+if config["service"] == "security":
+
+    SecurityTestStack(
+        app,
+        config["stack"],
+        env=env,
+        synthesizer=synthesizer
+    )
+
+else:
+
+    stack_classes = {
+        "sqs": SqsTestStack,
+        "s3": S3TestStack
+    }
+
+    stack_class = stack_classes[config["service"]]
+
+    stack_class(
+        app,
+        config["stack"],
+        config=config,
+        env=env,
+        synthesizer=synthesizer
+    )
 
 app.synth()

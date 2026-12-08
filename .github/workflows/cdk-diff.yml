@@ -25,6 +25,8 @@ on:
           - "S305 - Add required tag outside approved prefix"
           - "S306 - Update existing untagged bucket"
           - "S307 - Delete existing untagged bucket"
+          - "SEC01 - Delete existing SQS using restricted bootstrap"
+          - "SEC02 - Delete existing SQS using admin bootstrap"
 
 permissions:
   contents: read
