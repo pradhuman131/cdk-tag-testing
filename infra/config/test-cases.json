@@ -109,7 +109,7 @@
       "name": "Update S3 with required tag",
       "service": "s3",
       "operation": "update",
-      "stack": "S3TaggedStack",
+      "stack": "S3ApprovedStack",
       "resourceName": "testiac-s3-tagged",
       "enabled": true,
       "tags": {"Project": "testiac"},
