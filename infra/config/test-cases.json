@@ -110,7 +110,7 @@
       "service": "s3",
       "operation": "update",
       "stack": "S3ApprovedStack",
-      "resourceName": "testiac-s3-tagged",
+      "resourceName": "testiac-s3-approved",
       "enabled": true,
       "tags": {"Project": "testiac"},
       "versioningStatus": "Enabled",
