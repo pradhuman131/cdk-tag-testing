@@ -90,7 +90,7 @@
     "service": "s3",
     "operation": "create",
     "stack": "S3TaggedStack",
-    "resourceName": "s3-tagged",
+    "resourceName": "testiac-tagged",
     "enabled": true,
     "tags": {
       "Project": "testiac"
