@@ -1,5 +1,4 @@
 import aws_cdk as cdk
-
 from aws_cdk import aws_s3 as s3
 from constructs import Construct
 
@@ -23,16 +22,15 @@ class S3TestStack(cdk.Stack):
             )
             return
 
-        bucket_name = (
-            f"{config['resourceName']}"
-            f"-{self.account}-{self.region}"
-        )
-
         properties = {
-            "bucket_name": bucket_name
+            "bucket_name": (
+                f'{config["resourceName"]}'
+                f'-{self.account}-{self.region}'
+            ),
+            "abac_status": "Enabled"
         }
 
-        if config["tags"]:
+        if config.get("tags"):
             properties["tags"] = [
                 cdk.CfnTag(key=key, value=value)
                 for key, value in config["tags"].items()
@@ -42,21 +40,6 @@ class S3TestStack(cdk.Stack):
             properties["versioning_configuration"] = (
                 s3.CfnBucket.VersioningConfigurationProperty(
                     status=config["versioningStatus"]
-                )
-            )
-
-        if config.get("lifecycleDays"):
-            properties["lifecycle_configuration"] = (
-                s3.CfnBucket.LifecycleConfigurationProperty(
-                    rules=[
-                        s3.CfnBucket.RuleProperty(
-                            id="TestLifecycleRule",
-                            status="Enabled",
-                            expiration_in_days=config[
-                                "lifecycleDays"
-                            ]
-                        )
-                    ]
                 )
             )
 
