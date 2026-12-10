@@ -87,8 +87,10 @@
   },
   "S301": {
     "name": "Create bucket with correct prefix, ABAC and tag",
+    "service": "s3",
     "execution": "cdk",
-    "stackName": "S3ManagedTestStack",
+    "operation": "create",
+    "stack": "S3ManagedTestStack",
     "enabled": true,
     "resourceName": "testiac-s3-tagged",
     "abacStatus": "Enabled",
@@ -99,8 +101,10 @@
   },
   "S302": {
     "name": "Create bucket without approved prefix",
+    "service": "s3",
     "execution": "cdk",
-    "stackName": "S3InvalidPrefixStack",
+    "operation": "create",
+    "stack": "S3InvalidPrefixStack",
     "enabled": true,
     "resourceName": "invalid-s3-bucket",
     "abacStatus": "Enabled",
@@ -111,8 +115,10 @@
   },
   "S303": {
     "name": "Create prefix bucket with ABAC but without tag",
+    "service": "s3",
     "execution": "cdk",
-    "stackName": "S3MissingTagStack",
+    "operation": "create",
+    "stack": "S3MissingTagStack",
     "enabled": true,
     "resourceName": "testiac-s3-untagged",
     "abacStatus": "Enabled",
@@ -122,8 +128,10 @@
   },
   "S304": {
     "name": "Create prefix bucket with incorrect tag value",
+    "service": "s3",
     "execution": "cdk",
-    "stackName": "S3InvalidTagStack",
+    "operation": "create",
+    "stack": "S3InvalidTagStack",
     "enabled": true,
     "resourceName": "testiac-s3-invalid-tag",
     "abacStatus": "Enabled",
@@ -134,8 +142,10 @@
   },
   "S305": {
     "name": "Update correctly tagged bucket",
+    "service": "s3",
     "execution": "cdk",
-    "stackName": "S3ManagedTestStack",
+    "operation": "update",
+    "stack": "S3ManagedTestStack",
     "enabled": true,
     "resourceName": "testiac-s3-tagged",
     "abacStatus": "Enabled",
@@ -147,13 +157,17 @@
   },
   "S306": {
     "name": "Delete correctly tagged bucket",
+    "service": "s3",
     "execution": "cdk",
-    "stackName": "S3ManagedTestStack",
+    "operation": "delete",
+    "stack": "S3ManagedTestStack",
     "enabled": false,
+    "resourceName": "testiac-s3-tagged",
     "expected": "ALLOW"
   },
   "S307": {
     "name": "Update existing untagged bucket",
+    "service": "s3",
     "execution": "sdk",
     "operation": "update_versioning",
     "resourceName": "existing-s3-untagged",
@@ -161,6 +175,7 @@
   },
   "S308": {
     "name": "Delete existing untagged bucket",
+    "service": "s3",
     "execution": "sdk",
     "operation": "delete_bucket",
     "resourceName": "existing-s3-untagged",
@@ -168,6 +183,7 @@
   },
   "S309": {
     "name": "Tag existing bucket outside approved prefix",
+    "service": "s3",
     "execution": "sdk",
     "operation": "add_tag",
     "resourceName": "existing-s3-untagged",
@@ -175,6 +191,7 @@
   },
   "S310": {
     "name": "Enable ABAC on existing non-prefix bucket",
+    "service": "s3",
     "execution": "sdk",
     "operation": "enable_abac",
     "resourceName": "existing-s3-no-abac",
@@ -182,6 +199,7 @@
   },
   "S311": {
     "name": "Remove required tag from tagged bucket",
+    "service": "s3",
     "execution": "sdk",
     "operation": "remove_tag",
     "resourceName": "testiac-s3-tagged",
