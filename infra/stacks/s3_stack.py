@@ -26,9 +26,11 @@ class S3TestStack(cdk.Stack):
             "bucket_name": (
                 f'{config["resourceName"]}'
                 f'-{self.account}-{self.region}'
-            ),
-            "abac_status": "Enabled"
+            )
         }
+
+        if "abacStatus" in config:
+            properties["abac_status"] = config["abacStatus"]
 
         if config.get("tags"):
             properties["tags"] = [

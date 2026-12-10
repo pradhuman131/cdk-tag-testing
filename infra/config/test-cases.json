@@ -86,58 +86,59 @@
     "expected": "DENY"
   },
   "S301": {
-    "name": "Create S3 with correct tag",
-    "service": "s3",
-    "operation": "create",
-    "stack": "S3TaggedStack",
-    "resourceName": "testiac-tagged",
+    "name": "Create bucket with correct prefix, ABAC and tag",
+    "execution": "cdk",
+    "stackName": "S3ManagedTestStack",
     "enabled": true,
+    "resourceName": "testiac-s3-tagged",
+    "abacStatus": "Enabled",
     "tags": {
       "Project": "testiac"
     },
     "expected": "ALLOW"
   },
   "S302": {
-    "name": "Create S3 without tag",
-    "service": "s3",
-    "operation": "create",
-    "stack": "S3NoTagStack",
-    "resourceName": "s3-no-tag",
+    "name": "Create bucket without approved prefix",
+    "execution": "cdk",
+    "stackName": "S3InvalidPrefixStack",
     "enabled": true,
-    "tags": {},
-    "expected": "DENY"
-  },
-  "S303": {
-    "name": "Create S3 with incorrect tag value",
-    "service": "s3",
-    "operation": "create",
-    "stack": "S3WrongValueStack",
-    "resourceName": "s3-wrong-value",
-    "enabled": true,
+    "resourceName": "invalid-s3-bucket",
+    "abacStatus": "Enabled",
     "tags": {
-      "Project": "incorrect"
+      "Project": "testiac"
     },
     "expected": "DENY"
   },
-  "S304": {
-    "name": "Create S3 with incorrect tag key",
-    "service": "s3",
-    "operation": "create",
-    "stack": "S3WrongKeyStack",
-    "resourceName": "s3-wrong-key",
+  "S303": {
+    "name": "Create prefix bucket with ABAC but without tag",
+    "execution": "cdk",
+    "stackName": "S3MissingTagStack",
     "enabled": true,
+    "resourceName": "testiac-s3-untagged",
+    "abacStatus": "Enabled",
+    "tags": {},
+    "expected": "ALLOW",
+    "verifyApiSeparately": true
+  },
+  "S304": {
+    "name": "Create prefix bucket with incorrect tag value",
+    "execution": "cdk",
+    "stackName": "S3InvalidTagStack",
+    "enabled": true,
+    "resourceName": "testiac-s3-invalid-tag",
+    "abacStatus": "Enabled",
     "tags": {
-      "IncorrectProject": "testiac"
+      "Project": "wrong"
     },
     "expected": "DENY"
   },
   "S305": {
-    "name": "Update S3 with correct tag",
-    "service": "s3",
-    "operation": "update",
-    "stack": "S3TaggedStack",
-    "resourceName": "s3-tagged",
+    "name": "Update correctly tagged bucket",
+    "execution": "cdk",
+    "stackName": "S3ManagedTestStack",
     "enabled": true,
+    "resourceName": "testiac-s3-tagged",
+    "abacStatus": "Enabled",
     "tags": {
       "Project": "testiac"
     },
@@ -145,46 +146,45 @@
     "expected": "ALLOW"
   },
   "S306": {
-    "name": "Delete S3 with correct tag",
-    "service": "s3",
-    "operation": "delete",
-    "stack": "S3TaggedStack",
-    "resourceName": "s3-tagged",
+    "name": "Delete correctly tagged bucket",
+    "execution": "cdk",
+    "stackName": "S3ManagedTestStack",
     "enabled": false,
-    "tags": {},
     "expected": "ALLOW"
   },
   "S307": {
-    "name": "Update existing S3 without tag",
-    "service": "s3",
-    "operation": "update",
-    "stack": "S3ExistingStack",
-    "resourceName": "s3-existing",
-    "enabled": true,
-    "tags": {},
-    "versioningStatus": "Enabled",
+    "name": "Update existing untagged bucket",
+    "execution": "sdk",
+    "operation": "update_versioning",
+    "resourceName": "existing-s3-untagged",
     "expected": "DENY"
   },
   "S308": {
-    "name": "Delete existing S3 without tag",
-    "service": "s3",
-    "operation": "delete",
-    "stack": "S3ExistingStack",
-    "resourceName": "s3-existing",
-    "enabled": false,
-    "tags": {},
+    "name": "Delete existing untagged bucket",
+    "execution": "sdk",
+    "operation": "delete_bucket",
+    "resourceName": "existing-s3-untagged",
     "expected": "DENY"
   },
   "S309": {
-    "name": "Add tag to unauthorized S3",
-    "service": "s3",
-    "operation": "update",
-    "stack": "S3ExistingStack",
-    "resourceName": "s3-existing",
-    "enabled": true,
-    "tags": {
-      "Project": "testiac"
-    },
+    "name": "Tag existing bucket outside approved prefix",
+    "execution": "sdk",
+    "operation": "add_tag",
+    "resourceName": "existing-s3-untagged",
+    "expected": "DENY"
+  },
+  "S310": {
+    "name": "Enable ABAC on existing non-prefix bucket",
+    "execution": "sdk",
+    "operation": "enable_abac",
+    "resourceName": "existing-s3-no-abac",
+    "expected": "DENY"
+  },
+  "S311": {
+    "name": "Remove required tag from tagged bucket",
+    "execution": "sdk",
+    "operation": "remove_tag",
+    "resourceName": "testiac-s3-tagged",
     "expected": "DENY"
   },
   "SEC01": {
