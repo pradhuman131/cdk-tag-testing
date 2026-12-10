@@ -128,6 +128,53 @@ jobs:
             echo "$FIELD=$VALUE" >> "$GITHUB_OUTPUT"
           done
 
+          EXECUTION=$(jq -r \
+            --arg tc "$TEST_CASE" \
+            '.[$tc].execution // "cdk"' "$CONFIG")
+
+          echo "execution=$EXECUTION" >> "$GITHUB_OUTPUT"
+
+          echo "Execution: $EXECUTION"
+        id: config
+        run: |
+          CONFIG="config/test-cases.json"
+
+          for FIELD in name expected operation service resourceName
+          do
+            VALUE=$(jq -er \
+              --arg tc "$TEST_CASE" \
+              --arg field "$FIELD" \
+              '.[$tc][$field]' "$CONFIG")
+
+            if [ "$FIELD" = "name" ]; then
+              FIELD="test_name"
+            fi
+
+            echo "$FIELD=$VALUE" >> "$GITHUB_OUTPUT"
+          done
+
+          EXECUTION=$(jq -r \
+            --arg tc "$TEST_CASE" \
+            '.[$tc].execution // "cdk"' "$CONFIG")
+
+          echo "execution=$EXECUTION" >> "$GITHUB_OUTPUT"
+
+          if [ "$EXECUTION" = "cdk" ]; then
+            STACK=$(jq -er \
+              --arg tc "$TEST_CASE" \
+              '.[$tc].stack' "$CONFIG")
+          elif [ "$EXECUTION" = "sdk" ]; then
+            STACK=""
+          else
+            echo "Invalid execution type: $EXECUTION"
+            exit 1
+          fi
+
+          echo "stack=$STACK" >> "$GITHUB_OUTPUT"
+
+          echo "Execution: $EXECUTION"
+          echo "Stack: $STACK"
+
       - name: CDK Synth
         env:
           STACK: ${{ steps.config.outputs.stack }}

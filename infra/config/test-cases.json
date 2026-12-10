@@ -168,7 +168,7 @@
   "S307": {
     "name": "Update existing untagged bucket",
     "service": "s3",
-    "execution": "sdk",
+    "execution": "custom_resource",
     "operation": "update_versioning",
     "resourceName": "existing-s3-untagged",
     "expected": "DENY"
@@ -176,7 +176,7 @@
   "S308": {
     "name": "Delete existing untagged bucket",
     "service": "s3",
-    "execution": "sdk",
+    "execution": "custom_resource",
     "operation": "delete_bucket",
     "resourceName": "existing-s3-untagged",
     "expected": "DENY"
@@ -184,7 +184,7 @@
   "S309": {
     "name": "Tag existing bucket outside approved prefix",
     "service": "s3",
-    "execution": "sdk",
+    "execution": "custom_resource",
     "operation": "add_tag",
     "resourceName": "existing-s3-untagged",
     "expected": "DENY"
@@ -192,7 +192,7 @@
   "S310": {
     "name": "Enable ABAC on existing non-prefix bucket",
     "service": "s3",
-    "execution": "sdk",
+    "execution": "custom_resource",
     "operation": "enable_abac",
     "resourceName": "existing-s3-no-abac",
     "expected": "DENY"
@@ -200,7 +200,7 @@
   "S311": {
     "name": "Remove required tag from tagged bucket",
     "service": "s3",
-    "execution": "sdk",
+    "execution": "custom_resource",
     "operation": "remove_tag",
     "resourceName": "testiac-s3-tagged",
     "expected": "DENY"
