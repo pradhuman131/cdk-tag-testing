@@ -114,6 +114,12 @@ jobs:
         run: |
           CONFIG="config/test-cases.json"
 
+          # Validate that the test case exists
+          jq -e \
+            --arg tc "$TEST_CASE" \
+            '.[$tc] != null' "$CONFIG" > /dev/null
+
+          # Load required configuration fields
           for FIELD in stack name expected operation service resourceName
           do
             VALUE=$(jq -er \
@@ -128,52 +134,24 @@ jobs:
             echo "$FIELD=$VALUE" >> "$GITHUB_OUTPUT"
           done
 
+          # Default to native CDK execution
           EXECUTION=$(jq -r \
             --arg tc "$TEST_CASE" \
             '.[$tc].execution // "cdk"' "$CONFIG")
 
-          echo "execution=$EXECUTION" >> "$GITHUB_OUTPUT"
-
-          echo "Execution: $EXECUTION"
-        id: config
-        run: |
-          CONFIG="config/test-cases.json"
-
-          for FIELD in name expected operation service resourceName
-          do
-            VALUE=$(jq -er \
-              --arg tc "$TEST_CASE" \
-              --arg field "$FIELD" \
-              '.[$tc][$field]' "$CONFIG")
-
-            if [ "$FIELD" = "name" ]; then
-              FIELD="test_name"
-            fi
-
-            echo "$FIELD=$VALUE" >> "$GITHUB_OUTPUT"
-          done
-
-          EXECUTION=$(jq -r \
-            --arg tc "$TEST_CASE" \
-            '.[$tc].execution // "cdk"' "$CONFIG")
+          # Both execution types use CDK deployment
+          case "$EXECUTION" in
+            cdk|custom_resource)
+              ;;
+            *)
+              echo "Unsupported execution type: $EXECUTION"
+              exit 1
+              ;;
+          esac
 
           echo "execution=$EXECUTION" >> "$GITHUB_OUTPUT"
 
-          if [ "$EXECUTION" = "cdk" ]; then
-            STACK=$(jq -er \
-              --arg tc "$TEST_CASE" \
-              '.[$tc].stack' "$CONFIG")
-          elif [ "$EXECUTION" = "sdk" ]; then
-            STACK=""
-          else
-            echo "Invalid execution type: $EXECUTION"
-            exit 1
-          fi
-
-          echo "stack=$STACK" >> "$GITHUB_OUTPUT"
-
-          echo "Execution: $EXECUTION"
-          echo "Stack: $STACK"
+          echo "Execution Type: $EXECUTION"
 
       - name: CDK Synth
         env:
@@ -190,6 +168,7 @@ jobs:
 
           cdk diff "$STACK" \
             --app cdk.out \
+            --toolkit-stack-name CDKToolkit-TestIAC \
             --method template \
             --no-color \
             2>&1 | tee diff.txt
@@ -203,6 +182,7 @@ jobs:
           OPERATION: ${{ steps.config.outputs.operation }}
           SERVICE: ${{ steps.config.outputs.service }}
           RESOURCE_NAME: ${{ steps.config.outputs.resourceName }}
+          EXECUTION: ${{ steps.config.outputs.execution }}
         run: |
           {
             echo "# Infrastructure Test - $TEST_CASE"
@@ -217,6 +197,7 @@ jobs:
             echo "| Stack | $STACK |"
             echo "| Resource Name | $RESOURCE_NAME |"
             echo "| Operation | $OPERATION |"
+            echo "| Execution Type | $EXECUTION |"
             echo "| Expected Result | $EXPECTED |"
             echo "| AWS Region | $AWS_REGION |"
             echo "| Bootstrap Qualifier | $CDK_QUALIFIER |"
