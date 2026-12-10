@@ -170,6 +170,7 @@
     "service": "s3",
     "execution": "custom_resource",
     "operation": "update_versioning",
+    "stack": "S3ExistingUpdateTestStack",
     "resourceName": "existing-s3-untagged",
     "expected": "DENY"
   },
@@ -178,6 +179,7 @@
     "service": "s3",
     "execution": "custom_resource",
     "operation": "delete_bucket",
+    "stack": "S3ExistingDeleteTestStack",
     "resourceName": "existing-s3-untagged",
     "expected": "DENY"
   },
@@ -186,14 +188,16 @@
     "service": "s3",
     "execution": "custom_resource",
     "operation": "add_tag",
+    "stack": "S3ExistingAddTagTestStack",
     "resourceName": "existing-s3-untagged",
     "expected": "DENY"
   },
   "S310": {
-    "name": "Enable ABAC on existing non-prefix bucket",
+    "name": "Enable ABAC on non-prefix bucket",
     "service": "s3",
     "execution": "custom_resource",
     "operation": "enable_abac",
+    "stack": "S3ExistingAbacTestStack",
     "resourceName": "existing-s3-no-abac",
     "expected": "DENY"
   },
@@ -202,6 +206,7 @@
     "service": "s3",
     "execution": "custom_resource",
     "operation": "remove_tag",
+    "stack": "S3ExistingRemoveTagTestStack",
     "resourceName": "testiac-s3-tagged",
     "expected": "DENY"
   },
