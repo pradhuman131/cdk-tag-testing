@@ -167,5 +167,8 @@ class S3TestStack(cdk.Stack):
             function_name=f"testiac-{self.stack_name}-provider",
             on_create=sdk_call,
             on_update=sdk_call,
+            policy=cr.AwsCustomResourcePolicy.from_sdk_calls(
+                resources=[bucket_arn]
+            ),
             install_latest_aws_sdk=True
         )
