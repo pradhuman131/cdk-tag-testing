@@ -10,7 +10,14 @@
             "Effect": "Deny",
             "Action": "Update:Replace",
             "Principal": "*",
-            "Resource": "LogicalResourceId/ProtectedBucket"
+            "Resource": "*",
+            "Condition": {
+                "StringEquals": {
+                    "ResourceType": [
+                        "AWS::S3::Bucket"
+                    ]
+                }
+            }
         }
     ]
 }
