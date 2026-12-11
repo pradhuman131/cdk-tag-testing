@@ -229,6 +229,8 @@
     "expected": "ALLOW"
   },
   "DP01": {
+    "service": "data_protection",
+    "stack": "DataProtectionTestStack",
     "test_name": "Create protected bucket",
     "operation": "deploy",
     "enabled": true,
@@ -237,6 +239,8 @@
     "expected": "ALLOW"
 },
 "DP02": {
+    "service": "data_protection",
+    "stack": "DataProtectionTestStack",
     "test_name": "Update protected bucket",
     "operation": "deploy",
     "enabled": true,
@@ -246,12 +250,16 @@
     "expected": "ALLOW"
 },
 "DP03": {
+    "service": "data_protection",
+    "stack": "DataProtectionTestStack",
     "test_name": "Delete protected bucket",
     "operation": "deploy",
     "enabled": false,
     "expected": "BLOCK"
 },
 "DP04": {
+    "service": "data_protection",
+    "stack": "DataProtectionTestStack",
     "test_name": "Destroy protected stack",
     "operation": "destroy",
     "enabled": true,
@@ -261,6 +269,8 @@
     "expected": "BLOCK"
 },
 "DP05": {
+    "service": "data_protection",
+    "stack": "DataProtectionTestStack",
     "test_name": "Replace protected bucket",
     "operation": "deploy",
     "enabled": true,
@@ -270,6 +280,8 @@
     "expected": "BLOCK"
 },
 "DP06": {
+    "service": "data_protection",
+    "stack": "DataProtectionTestStack",
     "test_name": "Change removal policy to Delete",
     "operation": "deploy",
     "enabled": true,
@@ -279,12 +291,16 @@
     "expected": "ALLOW"
 },
 "DP07": {
+    "service": "data_protection",
+    "stack": "DataProtectionTestStack",
     "test_name": "Delete before stack policy unlock",
     "operation": "deploy",
     "enabled": false,
     "expected": "BLOCK"
 },
 "DP08": {
+    "service": "data_protection",
+    "stack": "DataProtectionTestStack",
     "test_name": "Unlock stack policy",
     "operation": "unlock",
     "enabled": true,
@@ -294,6 +310,8 @@
     "expected": "ALLOW"
 },
 "DP09": {
+    "service": "data_protection",
+    "stack": "DataProtectionTestStack",
     "test_name": "Delete unlocked bucket",
     "operation": "delete",
     "enabled": false,
