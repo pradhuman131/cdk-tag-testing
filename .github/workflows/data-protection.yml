@@ -23,6 +23,10 @@ env:
   STACK_NAME: DataProtectionTestStack
   TEST_CASE: ${{ inputs.test_case }}
 
+defaults:
+  run:
+    working-directory: infra
+
 permissions:
   contents: read
 
