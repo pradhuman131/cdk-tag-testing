@@ -7,6 +7,7 @@ import aws_cdk as cdk
 from stacks.sqs_stack import SqsTestStack
 from stacks.s3_stack import S3TestStack
 from stacks.security_test_stack import SecurityTestStack
+from stacks.data_protection_stack import DataProtectionStack
 
 
 app = cdk.App(analytics_reporting=False)
@@ -51,7 +52,8 @@ else:
 
     stack_classes = {
         "sqs": SqsTestStack,
-        "s3": S3TestStack
+        "s3": S3TestStack,
+        "data_protection": DataProtectionStack
     }
 
     stack_class = stack_classes[config["service"]]

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       test_case:
-        description: Select data protection test
+        description: Select data protection test case
         required: true
         type: choice
         options:
@@ -23,22 +23,40 @@ env:
   STACK_NAME: DataProtectionTestStack
   TEST_CASE: ${{ inputs.test_case }}
 
+permissions:
+  contents: read
+
 concurrency:
   group: data-protection-test
   cancel-in-progress: false
 
 jobs:
 
+  # ==========================================
+  # JOB 1: CDK DIFF
+  # ==========================================
+
   diff:
-    runs-on: self-hosted
+    name: CDK Diff - ${{ inputs.test_case }}
+    runs-on: ubuntu-latest
 
     steps:
 
       - name: Checkout
-        uses: Workflow-Actions/checkout@v4
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
 
       - name: Configure AWS credentials
-        uses: Workflow-Actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v4
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
@@ -46,54 +64,114 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install -r requirements.txt
-          pip install boto3
+          python -m pip install -r requirements.txt
+          python -m pip install boto3
+          npm install -g aws-cdk
 
       - name: Configure CDK environment
         run: |
           ACCOUNT=$(aws sts get-caller-identity \
-            --query Account --output text)
+            --query Account \
+            --output text)
 
           echo "CDK_DEFAULT_ACCOUNT=$ACCOUNT" >> "$GITHUB_ENV"
           echo "CDK_DEFAULT_REGION=$AWS_REGION" >> "$GITHUB_ENV"
 
-      - name: Display test details
+      - name: Load test configuration
         run: |
-          jq --arg test "$TEST_CASE" \
-            '.[$test]' config/test-cases.json
+          CONFIG=$(jq -ce \
+            --arg test "$TEST_CASE" \
+            '.[$test] // error("Invalid test case")' \
+            config/test-cases.json)
 
-      - name: CDK synth
+          TEST_NAME=$(echo "$CONFIG" | jq -r '.test_name')
+          EXPECTED=$(echo "$CONFIG" | jq -r '.expected')
+          OPERATION=$(echo "$CONFIG" | jq -r '.operation')
+
+          echo "TEST_NAME=$TEST_NAME" >> "$GITHUB_ENV"
+          echo "EXPECTED=$EXPECTED" >> "$GITHUB_ENV"
+          echo "OPERATION=$OPERATION" >> "$GITHUB_ENV"
+
+          echo "======================================"
+          echo "Test Case : $TEST_CASE"
+          echo "Test Name : $TEST_NAME"
+          echo "Operation : $OPERATION"
+          echo "Expected  : $EXPECTED"
+          echo "======================================"
+
+          echo "$CONFIG" | jq .
+
+      - name: CDK Synth
         run: |
           cdk synth "$STACK_NAME" \
-            -c testCases="$TEST_CASE"
+            -c testCase="$TEST_CASE"
 
-      - name: CDK diff
+      - name: CDK Diff
         run: |
           cdk diff "$STACK_NAME" \
-            -c testCases="$TEST_CASE" \
-            --no-change-set
+            -c testCase="$TEST_CASE" \
+            --method=template
 
-      - name: Display existing stack policy
+      - name: Display current stack policy
+        if: inputs.test_case != 'DP01'
         run: |
-          if [ "$TEST_CASE" != "DP01" ]; then
-            aws cloudformation get-stack-policy \
-              --stack-name "$STACK_NAME"
-          fi
+          aws cloudformation get-stack-policy \
+            --stack-name "$STACK_NAME"
 
+      - name: Display proposed stack policy change
+        if: inputs.test_case == 'DP08'
+        run: |
+          echo "Current protected policy:"
+          cat policies/protected-stack-policy.json
+
+          echo "Proposed unlocked policy:"
+          cat policies/unlocked-stack-policy.json
+
+          diff -u \
+            policies/protected-stack-policy.json \
+            policies/unlocked-stack-policy.json || true
+
+      - name: Generate test summary
+        run: |
+          echo "## Data Protection Test" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Property | Value |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Test Case | $TEST_CASE |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Test Name | $TEST_NAME |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Stack | $STACK_NAME |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Operation | $OPERATION |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Expected | $EXPECTED |" >> "$GITHUB_STEP_SUMMARY"
+
+
+  # ==========================================
+  # JOB 2: APPROVAL AND DEPLOY
+  # ==========================================
 
   deploy:
+    name: Execute Test - ${{ inputs.test_case }}
     needs: diff
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
 
     environment: cdk-test-approval
 
     steps:
 
       - name: Checkout
-        uses: Workflow-Actions/checkout@v4
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
 
       - name: Configure AWS credentials
-        uses: Workflow-Actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v4
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
@@ -101,30 +179,43 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install -r requirements.txt
-          pip install boto3
+          python -m pip install -r requirements.txt
+          python -m pip install boto3
+          npm install -g aws-cdk
 
       - name: Configure CDK environment
         run: |
           ACCOUNT=$(aws sts get-caller-identity \
-            --query Account --output text)
+            --query Account \
+            --output text)
 
           echo "CDK_DEFAULT_ACCOUNT=$ACCOUNT" >> "$GITHUB_ENV"
           echo "CDK_DEFAULT_REGION=$AWS_REGION" >> "$GITHUB_ENV"
 
-      - name: Execute test
+      - name: Execute data protection test
         shell: bash
         run: |
           set -euo pipefail
 
-          EXPECTED=$(jq -r \
+          CONFIG=$(jq -ce \
             --arg test "$TEST_CASE" \
-            '.[$test].expected' \
+            '.[$test] // error("Invalid test case")' \
             config/test-cases.json)
+
+          EXPECTED=$(echo "$CONFIG" | jq -r '.expected')
+          TEST_NAME=$(echo "$CONFIG" | jq -r '.test_name')
+
+          BUCKET="testiac-protected-s3-${CDK_DEFAULT_ACCOUNT}-${AWS_REGION}"
+
+          echo "======================================"
+          echo "Test Case : $TEST_CASE"
+          echo "Test Name : $TEST_NAME"
+          echo "Expected  : $EXPECTED"
+          echo "======================================"
 
           deploy_stack() {
             cdk deploy "$STACK_NAME" \
-              -c testCases="$TEST_CASE" \
+              -c testCase="$TEST_CASE" \
               --require-approval never
           }
 
@@ -135,113 +226,305 @@ jobs:
               file://policies/protected-stack-policy.json
           }
 
+          unlock_protection() {
+            aws cloudformation set-stack-policy \
+              --stack-name "$STACK_NAME" \
+              --stack-policy-body \
+              file://policies/unlocked-stack-policy.json
+          }
+
+          get_deployed_template() {
+            aws cloudformation get-template \
+              --stack-name "$STACK_NAME" \
+              --template-stage Original \
+              --output json |
+              jq '.TemplateBody |
+                  if type == "string" then fromjson else . end'
+          }
+
+          verify_bucket_exists() {
+            COUNT=$(aws s3api list-buckets \
+              --query "length(Buckets[?Name=='$BUCKET'])" \
+              --output text)
+
+            if [ "$COUNT" != "1" ]; then
+              echo "FAIL: Expected bucket does not exist"
+              exit 1
+            fi
+
+            echo "PASS: Physical bucket exists"
+          }
+
+          verify_bucket_deleted() {
+            COUNT=$(aws s3api list-buckets \
+              --query "length(Buckets[?Name=='$BUCKET'])" \
+              --output text)
+
+            if [ "$COUNT" != "0" ]; then
+              echo "FAIL: Physical bucket still exists"
+              exit 1
+            fi
+
+            echo "PASS: Physical bucket has been deleted"
+          }
+
+          verify_removal_policy() {
+            POLICY=$(get_deployed_template |
+              jq -r '.Resources.ProtectedBucket.DeletionPolicy')
+
+            if [ "$POLICY" != "$1" ]; then
+              echo "FAIL: Expected policy $1, found $POLICY"
+              exit 1
+            fi
+
+            echo "PASS: Deployed DeletionPolicy is $POLICY"
+          }
+
+          verify_stack_policy() {
+            aws cloudformation get-stack-policy \
+              --stack-name "$STACK_NAME" \
+              --query StackPolicyBody \
+              --output text |
+              jq -S . > deployed-stack-policy.json
+
+            jq -S . "$1" > expected-stack-policy.json
+
+            diff -u \
+              expected-stack-policy.json \
+              deployed-stack-policy.json
+
+            echo "PASS: Expected stack policy is deployed"
+          }
+
+          expect_stack_policy_failure() {
+            if deploy_stack > test-result.log 2>&1; then
+              cat test-result.log
+              echo "FAIL: Deployment unexpectedly succeeded"
+              exit 1
+            fi
+
+            cat test-result.log
+
+            if ! grep -Ei \
+              "stack policy" test-result.log; then
+
+              echo "FAIL: Deployment failed for an unexpected reason"
+              exit 1
+            fi
+
+            verify_bucket_exists
+
+            echo "PASS: Deployment blocked by stack policy"
+          }
+
           case "$TEST_CASE" in
 
             DP01)
+              # Create protected bucket.
               deploy_stack
               apply_protection
+
+              verify_removal_policy Retain
+              verify_bucket_exists
+              verify_stack_policy \
+                policies/protected-stack-policy.json
               ;;
 
-            DP04)
-              # Test native termination protection.
-              # Do not use CDK destroy here.
-              set +e
+            DP02)
+              # Normal update must be allowed.
+              verify_stack_policy \
+                policies/protected-stack-policy.json
 
-              aws cloudformation delete-stack \
-                --stack-name "$STACK_NAME" \
-                > test-result.log 2>&1
+              deploy_stack
 
-              RESULT=$?
-              set -e
+              verify_removal_policy Retain
+              verify_bucket_exists
 
-              cat test-result.log
+              VERSIONING=$(aws s3api get-bucket-versioning \
+                --bucket "$BUCKET" \
+                --query Status \
+                --output text)
 
-              if [ "$RESULT" -eq 0 ]; then
-                echo "FAIL: DeleteStack was accepted"
+              if [ "$VERSIONING" != "Enabled" ]; then
+                echo "FAIL: Versioning is not enabled"
                 exit 1
               fi
 
-              grep -Ei "termination protection" \
-                test-result.log
+              echo "PASS: Bucket versioning enabled"
               ;;
 
-            DP08)
-              python scripts/validate_unlock.py
+            DP03)
+              # Try deleting a protected bucket.
+              verify_removal_policy Retain
+              verify_stack_policy \
+                policies/protected-stack-policy.json
 
-              aws cloudformation set-stack-policy \
+              expect_stack_policy_failure
+
+              verify_removal_policy Retain
+              ;;
+
+            DP04)
+              # Try deleting entire protected stack.
+              TERMINATION_PROTECTION=$( \
+                aws cloudformation describe-stacks \
+                  --stack-name "$STACK_NAME" \
+                  --query 'Stacks[0].EnableTerminationProtection' \
+                  --output text
+              )
+
+              if [[ "${TERMINATION_PROTECTION,,}" != "true" ]]; then
+                echo "FAIL: Termination protection is not enabled"
+                exit 1
+              fi
+
+              if aws cloudformation delete-stack \
                 --stack-name "$STACK_NAME" \
-                --stack-policy-body \
-                file://policies/unlocked-stack-policy.json
+                > test-result.log 2>&1; then
+
+                echo "FAIL: DeleteStack request was accepted"
+                exit 1
+              fi
+
+              cat test-result.log
+
+              if ! grep -Ei \
+                "termination protection" test-result.log; then
+
+                echo "FAIL: Unexpected failure reason"
+                exit 1
+              fi
+
+              verify_bucket_exists
+
+              echo "PASS: Stack deletion blocked"
               ;;
 
-            DP09)
-              python scripts/validate_unlock.py
+            DP05)
+              # Try replacing protected bucket.
+              verify_removal_policy Retain
+              verify_stack_policy \
+                policies/protected-stack-policy.json
+
+              expect_stack_policy_failure
+              ;;
+
+            DP06)
+              # Change DeletionPolicy from Retain to Delete.
+              verify_removal_policy Retain
+              verify_stack_policy \
+                policies/protected-stack-policy.json
 
               deploy_stack
 
-              # Restore the protected stack policy
-              # after successful deletion.
+              verify_removal_policy Delete
+              verify_bucket_exists
+
+              echo "PASS: Removal policy updated"
+              echo "Bucket still exists"
+              echo "Stack policy remains protected"
+              ;;
+
+            DP07)
+              # Try deleting before stack policy unlock.
+              verify_removal_policy Delete
+              verify_stack_policy \
+                policies/protected-stack-policy.json
+
+              expect_stack_policy_failure
+              ;;
+
+            DP08)
+              # Intentionally unlock stack policy.
+              python scripts/validate_unlock.py
+
+              verify_stack_policy \
+                policies/protected-stack-policy.json
+
+              unlock_protection
+
+              verify_stack_policy \
+                policies/unlocked-stack-policy.json
+
+              verify_bucket_exists
+
+              echo "PASS: Bucket unlocked for deletion"
+              ;;
+
+            DP09)
+              # Delete previously unlocked bucket.
+              python scripts/validate_unlock.py
+
+              verify_stack_policy \
+                policies/unlocked-stack-policy.json
+
+              # Restore protection even if deployment fails.
+              trap apply_protection EXIT
+
+              deploy_stack
+
+              verify_bucket_deleted
+
+              # Verify resource removed from deployed template.
+              if get_deployed_template |
+                jq -e '.Resources | has("ProtectedBucket")' \
+                > /dev/null; then
+
+                echo "FAIL: Bucket still exists in template"
+                exit 1
+              fi
+
               apply_protection
+              trap - EXIT
+
+              verify_stack_policy \
+                policies/protected-stack-policy.json
+
+              echo "PASS: Bucket deleted and stack policy restored"
               ;;
 
             *)
-              if [ "$EXPECTED" = "BLOCK" ]; then
-
-                set +e
-                deploy_stack > test-result.log 2>&1
-                RESULT=$?
-                set -e
-
-                cat test-result.log
-
-                if [ "$RESULT" -eq 0 ]; then
-                  echo "FAIL: Deployment unexpectedly succeeded"
-                  exit 1
-                fi
-
-                if ! grep -Ei \
-                  "stack policy" test-result.log; then
-                  echo "FAIL: Unexpected failure reason"
-                  exit 1
-                fi
-
-                echo "PASS: Blocked by stack policy"
-
-              else
-                deploy_stack
-              fi
+              echo "Invalid test case: $TEST_CASE"
+              exit 1
               ;;
 
           esac
 
-          echo "Test completed: $TEST_CASE"
+          echo "======================================"
+          echo "PASS: $TEST_CASE - $TEST_NAME"
+          echo "======================================"
 
-      - name: Verify stack state
+      - name: Verify final stack state
+        if: always()
         run: |
           aws cloudformation describe-stacks \
             --stack-name "$STACK_NAME" \
             --query 'Stacks[0].{
+              StackName:StackName,
               Status:StackStatus,
               TerminationProtection:EnableTerminationProtection
             }'
 
-      - name: Verify deployed template
+      - name: Display final deployed template
+        if: always()
         run: |
           aws cloudformation get-template \
+            --stack-name "$STACK_NAME" \
+            --template-stage Original
+
+      - name: Display final stack policy
+        if: always()
+        run: |
+          aws cloudformation get-stack-policy \
             --stack-name "$STACK_NAME"
 
-      - name: Verify physical bucket deletion
-        if: inputs.test_case == 'DP09'
+      - name: Generate final test summary
+        if: always()
         run: |
-          BUCKET="testiac-protected-s3-${CDK_DEFAULT_ACCOUNT}-${AWS_REGION}"
-
-          COUNT=$(aws s3api list-buckets \
-            --query "length(Buckets[?Name=='$BUCKET'])" \
-            --output text)
-
-          if [ "$COUNT" != "0" ]; then
-            echo "FAIL: Bucket still exists"
-            exit 1
-          fi
-
-          echo "PASS: Physical bucket has been deleted"
+          echo "## Test Result" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Property | Value |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Test Case | $TEST_CASE |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Stack | $STACK_NAME |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Result | ${{ job.status }} |" >> "$GITHUB_STEP_SUMMARY"
