@@ -1,0 +1,247 @@
+name: CDK Data Protection Testing
+
+on:
+  workflow_dispatch:
+    inputs:
+      test_case:
+        description: Select data protection test
+        required: true
+        type: choice
+        options:
+          - DP01
+          - DP02
+          - DP03
+          - DP04
+          - DP05
+          - DP06
+          - DP07
+          - DP08
+          - DP09
+
+env:
+  AWS_REGION: ap-south-1
+  STACK_NAME: DataProtectionTestStack
+  TEST_CASE: ${{ inputs.test_case }}
+
+concurrency:
+  group: data-protection-test
+  cancel-in-progress: false
+
+jobs:
+
+  diff:
+    runs-on: self-hosted
+
+    steps:
+
+      - name: Checkout
+        uses: Workflow-Actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: Workflow-Actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          pip install boto3
+
+      - name: Configure CDK environment
+        run: |
+          ACCOUNT=$(aws sts get-caller-identity \
+            --query Account --output text)
+
+          echo "CDK_DEFAULT_ACCOUNT=$ACCOUNT" >> "$GITHUB_ENV"
+          echo "CDK_DEFAULT_REGION=$AWS_REGION" >> "$GITHUB_ENV"
+
+      - name: Display test details
+        run: |
+          jq --arg test "$TEST_CASE" \
+            '.[$test]' config/test-cases.json
+
+      - name: CDK synth
+        run: |
+          cdk synth "$STACK_NAME" \
+            -c testCases="$TEST_CASE"
+
+      - name: CDK diff
+        run: |
+          cdk diff "$STACK_NAME" \
+            -c testCases="$TEST_CASE" \
+            --no-change-set
+
+      - name: Display existing stack policy
+        run: |
+          if [ "$TEST_CASE" != "DP01" ]; then
+            aws cloudformation get-stack-policy \
+              --stack-name "$STACK_NAME"
+          fi
+
+
+  deploy:
+    needs: diff
+    runs-on: self-hosted
+
+    environment: cdk-test-approval
+
+    steps:
+
+      - name: Checkout
+        uses: Workflow-Actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: Workflow-Actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          pip install boto3
+
+      - name: Configure CDK environment
+        run: |
+          ACCOUNT=$(aws sts get-caller-identity \
+            --query Account --output text)
+
+          echo "CDK_DEFAULT_ACCOUNT=$ACCOUNT" >> "$GITHUB_ENV"
+          echo "CDK_DEFAULT_REGION=$AWS_REGION" >> "$GITHUB_ENV"
+
+      - name: Execute test
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          EXPECTED=$(jq -r \
+            --arg test "$TEST_CASE" \
+            '.[$test].expected' \
+            config/test-cases.json)
+
+          deploy_stack() {
+            cdk deploy "$STACK_NAME" \
+              -c testCases="$TEST_CASE" \
+              --require-approval never
+          }
+
+          apply_protection() {
+            aws cloudformation set-stack-policy \
+              --stack-name "$STACK_NAME" \
+              --stack-policy-body \
+              file://policies/protected-stack-policy.json
+          }
+
+          case "$TEST_CASE" in
+
+            DP01)
+              deploy_stack
+              apply_protection
+              ;;
+
+            DP04)
+              # Test native termination protection.
+              # Do not use CDK destroy here.
+              set +e
+
+              aws cloudformation delete-stack \
+                --stack-name "$STACK_NAME" \
+                > test-result.log 2>&1
+
+              RESULT=$?
+              set -e
+
+              cat test-result.log
+
+              if [ "$RESULT" -eq 0 ]; then
+                echo "FAIL: DeleteStack was accepted"
+                exit 1
+              fi
+
+              grep -Ei "termination protection" \
+                test-result.log
+              ;;
+
+            DP08)
+              python scripts/validate_unlock.py
+
+              aws cloudformation set-stack-policy \
+                --stack-name "$STACK_NAME" \
+                --stack-policy-body \
+                file://policies/unlocked-stack-policy.json
+              ;;
+
+            DP09)
+              python scripts/validate_unlock.py
+
+              deploy_stack
+
+              # Restore the protected stack policy
+              # after successful deletion.
+              apply_protection
+              ;;
+
+            *)
+              if [ "$EXPECTED" = "BLOCK" ]; then
+
+                set +e
+                deploy_stack > test-result.log 2>&1
+                RESULT=$?
+                set -e
+
+                cat test-result.log
+
+                if [ "$RESULT" -eq 0 ]; then
+                  echo "FAIL: Deployment unexpectedly succeeded"
+                  exit 1
+                fi
+
+                if ! grep -Ei \
+                  "stack policy" test-result.log; then
+                  echo "FAIL: Unexpected failure reason"
+                  exit 1
+                fi
+
+                echo "PASS: Blocked by stack policy"
+
+              else
+                deploy_stack
+              fi
+              ;;
+
+          esac
+
+          echo "Test completed: $TEST_CASE"
+
+      - name: Verify stack state
+        run: |
+          aws cloudformation describe-stacks \
+            --stack-name "$STACK_NAME" \
+            --query 'Stacks[0].{
+              Status:StackStatus,
+              TerminationProtection:EnableTerminationProtection
+            }'
+
+      - name: Verify deployed template
+        run: |
+          aws cloudformation get-template \
+            --stack-name "$STACK_NAME"
+
+      - name: Verify physical bucket deletion
+        if: inputs.test_case == 'DP09'
+        run: |
+          BUCKET="testiac-protected-s3-${CDK_DEFAULT_ACCOUNT}-${AWS_REGION}"
+
+          COUNT=$(aws s3api list-buckets \
+            --query "length(Buckets[?Name=='$BUCKET'])" \
+            --output text)
+
+          if [ "$COUNT" != "0" ]; then
+            echo "FAIL: Bucket still exists"
+            exit 1
+          fi
+
+          echo "PASS: Physical bucket has been deleted"

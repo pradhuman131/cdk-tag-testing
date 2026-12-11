@@ -227,5 +227,76 @@
     "resourceName": "testiac-sqs-existing",
     "qualifier": "hnb659fds",
     "expected": "ALLOW"
-  }
+  },
+  "DP01": {
+    "test_name": "Create protected bucket",
+    "operation": "deploy",
+    "enabled": true,
+    "protected": true,
+    "resourceName": "testiac-protected-s3",
+    "expected": "ALLOW"
+},
+"DP02": {
+    "test_name": "Update protected bucket",
+    "operation": "deploy",
+    "enabled": true,
+    "protected": true,
+    "resourceName": "testiac-protected-s3",
+    "versioningStatus": "Enabled",
+    "expected": "ALLOW"
+},
+"DP03": {
+    "test_name": "Delete protected bucket",
+    "operation": "deploy",
+    "enabled": false,
+    "expected": "BLOCK"
+},
+"DP04": {
+    "test_name": "Destroy protected stack",
+    "operation": "destroy",
+    "enabled": true,
+    "protected": true,
+    "resourceName": "testiac-protected-s3",
+    "versioningStatus": "Enabled",
+    "expected": "BLOCK"
+},
+"DP05": {
+    "test_name": "Replace protected bucket",
+    "operation": "deploy",
+    "enabled": true,
+    "protected": true,
+    "resourceName": "testiac-replacement-s3",
+    "versioningStatus": "Enabled",
+    "expected": "BLOCK"
+},
+"DP06": {
+    "test_name": "Change removal policy to Delete",
+    "operation": "deploy",
+    "enabled": true,
+    "protected": false,
+    "resourceName": "testiac-protected-s3",
+    "versioningStatus": "Enabled",
+    "expected": "ALLOW"
+},
+"DP07": {
+    "test_name": "Delete before stack policy unlock",
+    "operation": "deploy",
+    "enabled": false,
+    "expected": "BLOCK"
+},
+"DP08": {
+    "test_name": "Unlock stack policy",
+    "operation": "unlock",
+    "enabled": true,
+    "protected": false,
+    "resourceName": "testiac-protected-s3",
+    "versioningStatus": "Enabled",
+    "expected": "ALLOW"
+},
+"DP09": {
+    "test_name": "Delete unlocked bucket",
+    "operation": "delete",
+    "enabled": false,
+    "expected": "ALLOW"
+}
 }
